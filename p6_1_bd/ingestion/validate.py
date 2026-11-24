@@ -109,6 +109,17 @@ CHECKS: dict[str, str] = {
         UNION ALL SELECT 'items', identifier FROM items WHERE showdown_id = ''
         UNION ALL SELECT 'natures', identifier FROM natures WHERE showdown_id = ''
     """,
+    "todo Pokémon con movimientos en champions está en la Pokédex champions": """
+        SELECT DISTINCT p.identifier
+        FROM pokemon_moves pm
+        JOIN version_groups vg ON vg.id = pm.version_group_id AND vg.identifier = 'champions'
+        JOIN pokemon p ON p.id = pm.pokemon_id
+        WHERE NOT EXISTS (
+            SELECT 1 FROM pokemon_dex_numbers dn
+            JOIN pokedexes d ON d.id = dn.pokedex_id AND d.identifier = 'champions'
+            WHERE dn.species_id = p.species_id)
+        ORDER BY 1
+    """,
 }
 
 # Vacíos conocidos de la fuente: contenido reciente (p. ej. habilidades de megas nuevas) que
@@ -141,6 +152,17 @@ WARNINGS: dict[str, str] = {
             UNION ALL SELECT 'natures', showdown_id, identifier FROM natures
         ) x
         GROUP BY t, showdown_id HAVING count(*) > 1
+    """,
+    "especies de la Pokédex champions sin movimientos (ni propios ni heredados)": """
+        SELECT DISTINCT s.identifier
+        FROM pokemon_dex_numbers dn
+        JOIN pokedexes d ON d.id = dn.pokedex_id AND d.identifier = 'champions'
+        JOIN pokemon_species s ON s.id = dn.species_id
+        WHERE NOT EXISTS (
+            SELECT 1 FROM v_champions_pokemon r
+            JOIN v_champions_learnset l ON l.pokemon_id = r.pokemon_id
+            WHERE r.species_id = s.id)
+        ORDER BY 1
     """,
 }
 

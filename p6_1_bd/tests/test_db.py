@@ -91,3 +91,47 @@ def test_descriptions_views_cover_both_languages(loaded_scratch_db):
             ).fetchall()
             assert [r[0] for r in rows] == [7, 9], view
             assert all(r[1] == r[2] for r in rows), f"{view}: más de una fila por id e idioma"
+
+
+class _Champions:
+    """Consultas de ayuda sobre las vistas de Champions de la base desechable."""
+
+    def __init__(self, dbname: str):
+        self.dbname = dbname
+
+    def scalar(self, sql: str, params=()):
+        with psycopg.connect(conninfo(self.dbname)) as other:
+            return other.execute(sql, params).fetchone()[0]
+
+    def roster_identifiers(self) -> set[str]:
+        with psycopg.connect(conninfo(self.dbname)) as other:
+            rows = other.execute("SELECT identifier FROM v_champions_pokemon").fetchall()
+        return {r[0] for r in rows}
+
+    def move_count(self, identifier: str) -> int:
+        return self.scalar(
+            "SELECT count(*) FROM v_champions_learnset l"
+            " JOIN pokemon p ON p.id = l.pokemon_id WHERE p.identifier = %s",
+            (identifier,),
+        )
+
+
+@pytest.fixture(scope="module")
+def champions(loaded_scratch_db):
+    return _Champions(loaded_scratch_db)
+
+
+def test_champions_roster_includes_megas_and_inherits_moves(champions):
+    ids = champions.roster_identifiers()
+    assert {"charizard", "charizard-mega-x", "garchomp-mega-z", "salamence"} <= ids
+    assert champions.move_count("garchomp-mega-z") == champions.move_count("garchomp")
+    assert champions.move_count("charizard-mega-x") > 0
+
+
+def test_champions_roster_covers_all_dex_species(champions):
+    assert champions.scalar("SELECT count(DISTINCT species_id) FROM v_champions_pokemon") == 231
+
+
+def test_champions_moves_view_is_distinct_move_ids(champions):
+    assert champions.scalar("SELECT count(*) - count(DISTINCT move_id) FROM v_champions_moves") == 0
+    assert champions.scalar("SELECT count(*) FROM v_champions_moves") > 0
