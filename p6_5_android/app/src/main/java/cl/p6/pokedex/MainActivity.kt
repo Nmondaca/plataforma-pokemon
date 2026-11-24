@@ -123,7 +123,10 @@ private fun PokedexNav(app: PokedexApp) {
                     key = "detail-$key",
                     factory = viewModelFactory { initializer { DetailViewModel(app.source, key) } },
                 )
-                DetailScreen(vm, onOpen = { nav.navigate(Routes.detail(it)) })
+                DetailScreen(vm, onOpen = {
+                    // la nueva ficha reemplaza a la actual: "atrás" vuelve a la lista
+                    nav.navigate(Routes.detail(it)) { popUpTo(Routes.DETAIL) { inclusive = true } }
+                })
             }
             composable(Routes.TYPES) { TypesScreen(typesVm) }
             composable(Routes.SETTINGS) {
