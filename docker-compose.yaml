@@ -5,8 +5,8 @@
 #   docker compose up -d db    → solo la base (p. ej. para desarrollar la API con --reload)
 #   docker compose down -v     → detener y borrar los datos
 #
-# p6_1_bd/db/schema.sql se ejecuta solo la primera vez que se crea el volumen; luego hay que
-# cargar los datos desde p6_1_bd/ (ingestion.download + ingestion.load).
+# Base nueva: desde p6_1_bd/ correr `uv run alembic upgrade head` y luego
+# `uv run python -m ingestion.download` + `uv run python -m ingestion.load`.
 # Para recrear el esquema sin borrar el volumen: (en p6_1_bd/) uv run python -m ingestion.load --reset-schema
 ---
 services:
@@ -20,7 +20,6 @@ services:
       - "${PGPORT:-5434}:5432"
     volumes:
       - pgdata:/var/lib/postgresql
-      - ./p6_1_bd/db/schema.sql:/docker-entrypoint-initdb.d/01_schema.sql:ro
     healthcheck:
       test: ["CMD", "pg_isready", "-U", "${PGUSER:-pokedex}", "-d", "${PGDATABASE:-pokedex}"]
       interval: 5s

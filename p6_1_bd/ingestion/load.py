@@ -18,7 +18,8 @@ from pathlib import Path
 import psycopg
 from psycopg import sql
 
-from ingestion.config import POKEAPI_REF, RAW_DIR, SCHEMA_FILE, conninfo
+from ingestion.config import POKEAPI_REF, RAW_DIR, conninfo
+from ingestion.schema import ensure_at_head, upgrade
 from ingestion.tables import TABLES, TableSpec
 
 
@@ -50,15 +51,17 @@ def copy_table(cur: psycopg.Cursor, spec: TableSpec, raw_dir: Path) -> int:
 
 
 def reset_schema(conn: psycopg.Connection) -> None:
+    """Borra el esquema public y lo recrea con las migraciones (en la base de esta conexión)."""
     with conn.transaction():
         conn.execute("DROP SCHEMA public CASCADE")
         conn.execute("CREATE SCHEMA public")
-        conn.execute(SCHEMA_FILE.read_text(encoding="utf-8"))
+    upgrade(conn.info.dbname)
 
 
 def load_all(conn: psycopg.Connection, raw_dir: Path = RAW_DIR) -> dict[str, int]:
     if not raw_dir.exists():
         raise FileNotFoundError(f"{raw_dir} no existe: ejecuta antes python -m ingestion.download")
+    ensure_at_head(conn)
     start = time.perf_counter()
     counts: dict[str, int] = {}
     with conn.transaction(), conn.cursor() as cur:
@@ -80,7 +83,7 @@ def load_all(conn: psycopg.Connection, raw_dir: Path = RAW_DIR) -> dict[str, int
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--reset-schema", action="store_true",
-                        help="borra y recrea el esquema desde db/schema.sql")
+                        help="borra y recrea el esquema con las migraciones de Alembic")
     args = parser.parse_args()
 
     with psycopg.connect(conninfo()) as conn:

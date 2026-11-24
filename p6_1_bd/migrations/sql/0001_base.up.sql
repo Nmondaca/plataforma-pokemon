@@ -9,7 +9,7 @@
 --   * La columna "order" de PokéAPI se renombra a sort_order (ORDER es palabra reservada).
 --
 -- La ingesta (python -m ingestion.load) vacía y recarga todas las tablas de datos en una
--- sola transacción. Los cambios de esquema posteriores (P6.1b) se harán con migraciones.
+-- sola transacción. Migración 0001 (base). Cambios posteriores: migrations/versions/
 
 -- Búsqueda difusa por trigramas (P6.2): "pikachuu" o "garchom" encuentran el Pokémon.
 CREATE EXTENSION IF NOT EXISTS pg_trgm;
