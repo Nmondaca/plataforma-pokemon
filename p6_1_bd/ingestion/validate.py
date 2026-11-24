@@ -74,6 +74,41 @@ CHECKS: dict[str, str] = {
             WHERE p.identifier = 'garchomp' AND m.identifier = 'earthquake'
               AND vg.identifier = 'scarlet-violet')
     """,
+    "25 naturalezas, 5 neutras": """
+        SELECT count(*), count(*) FILTER (WHERE decreased_stat_id = increased_stat_id)
+        FROM natures
+        HAVING (count(*), count(*) FILTER (WHERE decreased_stat_id = increased_stat_id))
+               <> (25, 5)
+    """,
+    "Firme (adamant): sube ataque, baja ataque especial": """
+        SELECT 'falta' WHERE NOT EXISTS (
+            SELECT 1 FROM natures n
+            JOIN stats up ON up.id = n.increased_stat_id
+            JOIN stats down ON down.id = n.decreased_stat_id
+            WHERE n.identifier = 'adamant'
+              AND up.identifier = 'attack' AND down.identifier = 'special-attack')
+    """,
+    "toda Mega tiene nombre de forma en es o en": """
+        SELECT f.identifier FROM pokemon_forms f
+        WHERE f.is_mega AND NOT EXISTS (
+            SELECT 1 FROM pokemon_form_names n
+            WHERE n.form_id = f.id AND n.language_id IN (7, 9)
+              AND coalesce(n.form_name, n.pokemon_name) IS NOT NULL)
+    """,
+    "Mega-Charizard X se llama así en español": """
+        SELECT 'falta' WHERE NOT EXISTS (
+            SELECT 1 FROM pokemon_form_names n
+            JOIN pokemon_forms f ON f.id = n.form_id
+            WHERE f.identifier = 'charizard-mega-x' AND n.language_id = 7
+              AND n.form_name = 'Mega-Charizard X')
+    """,
+    "showdown_id no vacío": """
+        SELECT 'pokemon', identifier FROM pokemon WHERE showdown_id = ''
+        UNION ALL SELECT 'moves', identifier FROM moves WHERE showdown_id = ''
+        UNION ALL SELECT 'abilities', identifier FROM abilities WHERE showdown_id = ''
+        UNION ALL SELECT 'items', identifier FROM items WHERE showdown_id = ''
+        UNION ALL SELECT 'natures', identifier FROM natures WHERE showdown_id = ''
+    """,
 }
 
 # Vacíos conocidos de la fuente: contenido reciente (p. ej. habilidades de megas nuevas) que
@@ -95,6 +130,17 @@ WARNINGS: dict[str, str] = {
         SELECT 'ability', identifier FROM abilities x
          WHERE x.is_main_series AND NOT EXISTS (SELECT 1 FROM ability_names n
                            WHERE n.ability_id = x.id AND n.language_id = 7)
+    """,
+    "showdown_id repetido dentro de una tabla": """
+        SELECT t, showdown_id, string_agg(identifier, ', ' ORDER BY identifier)
+        FROM (
+            SELECT 'pokemon' AS t, showdown_id, identifier FROM pokemon
+            UNION ALL SELECT 'moves', showdown_id, identifier FROM moves
+            UNION ALL SELECT 'abilities', showdown_id, identifier FROM abilities
+            UNION ALL SELECT 'items', showdown_id, identifier FROM items
+            UNION ALL SELECT 'natures', showdown_id, identifier FROM natures
+        ) x
+        GROUP BY t, showdown_id HAVING count(*) > 1
     """,
 }
 

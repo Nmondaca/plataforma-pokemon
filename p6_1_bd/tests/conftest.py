@@ -6,7 +6,10 @@ import psycopg
 import pytest
 from psycopg import sql
 
-from ingestion.config import conninfo
+from ingestion.config import RAW_DIR, conninfo
+from ingestion.load import load_all
+from ingestion.schema import upgrade
+from ingestion.tables import TABLES
 
 
 def _crear_base_desechable():
@@ -36,3 +39,15 @@ def scratch_db():
 def scratch_db_disposable():
     """Base desechable por test (para tests de migraciones)."""
     yield from _crear_base_desechable()
+
+
+@pytest.fixture(scope="session")
+def loaded_scratch_db(scratch_db) -> str:
+    """Base desechable de sesión migrada a head y con los CSV reales cargados."""
+    faltan = [s.csv for s in TABLES if not (RAW_DIR / f"{s.csv}.csv").exists()]
+    if faltan:
+        pytest.skip(f"faltan CSV en {RAW_DIR} (python -m ingestion.download): {faltan[:3]}")
+    upgrade(scratch_db)
+    with psycopg.connect(conninfo(scratch_db)) as conn:
+        load_all(conn, RAW_DIR)
+    return scratch_db

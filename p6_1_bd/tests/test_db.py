@@ -26,7 +26,11 @@ def conn():
 
 @pytest.mark.parametrize("name", list(CHECKS))
 def test_validation_check(conn, name):
-    bad_rows = run_checks(conn, {name: CHECKS[name]})[name]
+    try:
+        bad_rows = run_checks(conn, {name: CHECKS[name]})[name]
+    except (psycopg.errors.UndefinedTable, psycopg.errors.UndefinedColumn):
+        conn.rollback()
+        pytest.skip("la base principal aún no está migrada a head (alembic upgrade head)")
     assert not bad_rows, f"{name}: {bad_rows[:5]}"
 
 
@@ -44,3 +48,46 @@ def test_load_log_registers_last_load(conn):
     ).fetchone()
     assert ref
     assert counts["pokemon"] == conn.execute("SELECT count(*) FROM pokemon").fetchone()[0]
+
+
+# --- Contra una base desechable cargada con los CSV reales (no tocan `pokedex`) ---
+
+
+@pytest.mark.parametrize("name", list(CHECKS))
+def test_validation_check_on_loaded_scratch_db(loaded_scratch_db, name):
+    with psycopg.connect(conninfo(loaded_scratch_db)) as other:
+        bad_rows = run_checks(other, {name: CHECKS[name]})[name]
+    assert not bad_rows, f"{name}: {bad_rows[:5]}"
+
+
+def test_load_all_committed_by_itself(loaded_scratch_db):
+    """Una conexión NUEVA ve los datos: load_all hace su propio commit."""
+    with psycopg.connect(conninfo(loaded_scratch_db)) as other:
+        counts = other.execute("SELECT row_counts FROM load_log ORDER BY id DESC LIMIT 1")
+        row_counts = counts.fetchone()[0]
+        for table in ("pokemon", "natures", "items", "pokemon_forms", "item_flavor_text"):
+            actual = other.execute(f"SELECT count(*) FROM {table}").fetchone()[0]
+            assert actual > 0 and actual == row_counts[table], table
+
+
+def test_flavor_text_is_clean_single_line(loaded_scratch_db):
+    """Los textos de los juegos traen saltos de línea y guiones blandos: deben quedar limpios."""
+    pattern = "[" + chr(10) + chr(12) + chr(13) + chr(0xAD) + "]|  |^ | $"
+    with psycopg.connect(conninfo(loaded_scratch_db)) as other:
+        for table in ("item_flavor_text", "move_flavor_text", "ability_flavor_text"):
+            dirty = other.execute(
+                f"SELECT count(*) FROM {table} WHERE flavor_text ~ %s", (pattern,)
+            ).fetchone()[0]
+            assert dirty == 0, table
+
+
+def test_descriptions_views_cover_both_languages(loaded_scratch_db):
+    with psycopg.connect(conninfo(loaded_scratch_db)) as other:
+        for view, key in (("v_item_description", "item_id"), ("v_move_description", "move_id"),
+                          ("v_ability_description", "ability_id")):
+            rows = other.execute(
+                f"SELECT language_id, count(*), count(DISTINCT {key}) FROM {view}"
+                " GROUP BY language_id ORDER BY language_id"
+            ).fetchall()
+            assert [r[0] for r in rows] == [7, 9], view
+            assert all(r[1] == r[2] for r in rows), f"{view}: más de una fila por id e idioma"

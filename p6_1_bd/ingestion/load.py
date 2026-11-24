@@ -30,7 +30,15 @@ def read_rows(path: Path, spec: TableSpec):
         missing = [c.source for c in spec.columns if c.source not in (reader.fieldnames or [])]
         if missing:
             raise ValueError(f"{path.name}: faltan columnas {missing} (¿cambió el formato?)")
+        seen: set[tuple[str, ...]] = set()
         for line_no, row in enumerate(reader, start=2):
+            if spec.keep is not None and not spec.keep(row):
+                continue
+            if spec.dedupe_on:
+                key = tuple(row[c] for c in spec.dedupe_on)
+                if key in seen:
+                    continue
+                seen.add(key)
             try:
                 yield tuple(c.convert(row[c.source]) for c in spec.columns)
             except ValueError as exc:

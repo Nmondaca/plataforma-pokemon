@@ -51,3 +51,14 @@ def test_downgrade_to_base_and_back(scratch_db_disposable):
     upgrade(scratch_db_disposable)
     with psycopg.connect(conninfo(scratch_db_disposable)) as conn:
         assert current_revision(conn) == head_revision()
+
+
+def test_0002_down_and_up_again(scratch_db_disposable):
+    upgrade(scratch_db_disposable, "head")
+    downgrade(scratch_db_disposable, "0001")
+    with psycopg.connect(conninfo(scratch_db_disposable)) as conn:
+        assert conn.execute("SELECT to_regclass('public.natures')").fetchone()[0] is None
+        assert conn.execute(
+            "SELECT count(*) FROM information_schema.columns WHERE column_name = 'showdown_id'"
+        ).fetchone()[0] == 0
+    upgrade(scratch_db_disposable, "head")
