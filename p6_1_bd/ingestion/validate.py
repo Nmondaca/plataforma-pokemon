@@ -109,6 +109,14 @@ CHECKS: dict[str, str] = {
         UNION ALL SELECT 'items', identifier FROM items WHERE showdown_id = ''
         UNION ALL SELECT 'natures', identifier FROM natures WHERE showdown_id = ''
     """,
+    "ningún miembro de un equipo es una forma solo de combate": """
+        SELECT m.team_id, m.slot, p.identifier
+        FROM teams.member m
+        JOIN pokemon p ON p.id = m.pokemon_id
+        JOIN pokemon_forms f ON f.pokemon_id = p.id AND f.is_default
+        WHERE f.is_battle_only
+        ORDER BY 1, 2
+    """,
     "todo Pokémon con movimientos en champions está en la Pokédex champions": """
         SELECT DISTINCT p.identifier
         FROM pokemon_moves pm

@@ -25,7 +25,7 @@ import psycopg
 from psycopg import sql
 
 from ingestion.config import POKEAPI_REF, RAW_DIR, conninfo
-from ingestion.schema import ensure_at_head, upgrade
+from ingestion.schema import SchemaNotReady, ensure_at_head, upgrade
 from ingestion.tables import TABLES, TableSpec
 
 
@@ -128,15 +128,19 @@ def main() -> None:
                         help="con --reset-schema, no pide confirmación si hay equipos guardados")
     args = parser.parse_args()
 
-    with psycopg.connect(conninfo()) as conn:
-        if args.reset_schema:
-            if not reset_schema(conn, assume_yes=args.yes):
-                sys.exit("cancelado: no se borró nada")
-            print("esquema recreado")
-        t0 = time.perf_counter()
-        counts = load_all(conn)
-        print(f"{sum(counts.values()):,} filas en {time.perf_counter() - t0:.1f} s "
-              f"(PokeAPI ref {POKEAPI_REF[:12]})")
+    try:
+        with psycopg.connect(conninfo()) as conn:
+            if args.reset_schema:
+                if not reset_schema(conn, assume_yes=args.yes):
+                    sys.exit("cancelado: no se borró nada "
+                             "(para confirmar sin preguntar, usa --yes)")
+                print("esquema recreado")
+            t0 = time.perf_counter()
+            counts = load_all(conn)
+            print(f"{sum(counts.values()):,} filas en {time.perf_counter() - t0:.1f} s "
+                  f"(PokeAPI ref {POKEAPI_REF[:12]})")
+    except SchemaNotReady as e:
+        sys.exit(str(e))
 
 
 if __name__ == "__main__":

@@ -1,4 +1,4 @@
-"""Mapeo de los CSV de PokéAPI a las tablas de db/schema.sql.
+"""Mapeo de los CSV de PokéAPI a las tablas de las migraciones (migrations/sql/).
 
 El orden de TABLES respeta las claves foráneas: cada tabla aparece después de las que referencia.
 Solo se toman las columnas que usa el modelo de P6.1; el resto del CSV se ignora.
