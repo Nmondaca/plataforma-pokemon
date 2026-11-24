@@ -1,0 +1,63 @@
+# Infraestructura compartida de P6.
+#
+#   docker compose up -d       → Postgres (localhost:5434), API (http://localhost:8000/docs)
+#                                y Pokédex web (http://localhost:3000)
+#   docker compose up -d db    → solo la base (p. ej. para desarrollar la API con --reload)
+#   docker compose down -v     → detener y borrar los datos
+#
+# p6_1_bd/db/schema.sql se ejecuta solo la primera vez que se crea el volumen; luego hay que
+# cargar los datos desde p6_1_bd/ (ingestion.download + ingestion.load).
+# Para recrear el esquema sin borrar el volumen: (en p6_1_bd/) uv run python -m ingestion.load --reset-schema
+---
+services:
+  db:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_USER: ${PGUSER:-pokedex}
+      POSTGRES_PASSWORD: ${PGPASSWORD:-pokedex}
+      POSTGRES_DB: ${PGDATABASE:-pokedex}
+    ports:
+      - "${PGPORT:-5434}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql
+      - ./p6_1_bd/db/schema.sql:/docker-entrypoint-initdb.d/01_schema.sql:ro
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "${PGUSER:-pokedex}", "-d", "${PGDATABASE:-pokedex}"]
+      interval: 5s
+      retries: 10
+    restart: unless-stopped
+
+  api:
+    build: ./p6_2_api
+    environment:
+      PGHOST: db
+      PGPORT: 5432  # puerto interno de la red de compose
+      PGUSER: ${PGUSER:-pokedex}
+      PGPASSWORD: ${PGPASSWORD:-pokedex}
+      PGDATABASE: ${PGDATABASE:-pokedex}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:3000}
+    ports:
+      - "${API_PORT:-8000}:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+
+  web:
+    build:
+      context: ./p6_3_web
+      # El build pre-genera páginas consultando la API: se alcanza a través del host.
+      args:
+        API_URL: http://host.docker.internal:${API_PORT:-8000}
+      extra_hosts:
+        - "host.docker.internal:host-gateway"
+    environment:
+      API_URL: http://api:8000  # en ejecución, por la red interna de compose
+    ports:
+      - "${WEB_PORT:-3000}:3000"
+    depends_on:
+      - api
+    restart: unless-stopped
+
+volumes:
+  pgdata:

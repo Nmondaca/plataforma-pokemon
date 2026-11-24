@@ -1,0 +1,96 @@
+<Application xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:conv="using:P6Pokedex.Desktop.Converters"
+             xmlns:core="using:P6Pokedex.Core"
+             x:Class="P6Pokedex.Desktop.App"
+             RequestedThemeVariant="Default">
+    <!-- "Default" sigue el tema del sistema (claro u oscuro). -->
+
+    <Application.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.ThemeDictionaries>
+                <ResourceDictionary x:Key="Light">
+                    <SolidColorBrush x:Key="AppBg" Color="#FAFAFA" />
+                    <SolidColorBrush x:Key="CardBg" Color="#FFFFFF" />
+                    <SolidColorBrush x:Key="CardBorder" Color="#E4E4E7" />
+                    <SolidColorBrush x:Key="Muted" Color="#71717A" />
+                    <SolidColorBrush x:Key="TrackBg" Color="#E4E4E7" />
+                    <SolidColorBrush x:Key="Accent" Color="#DC2626" />
+                </ResourceDictionary>
+                <ResourceDictionary x:Key="Dark">
+                    <SolidColorBrush x:Key="AppBg" Color="#09090B" />
+                    <SolidColorBrush x:Key="CardBg" Color="#18181B" />
+                    <SolidColorBrush x:Key="CardBorder" Color="#27272A" />
+                    <SolidColorBrush x:Key="Muted" Color="#A1A1AA" />
+                    <SolidColorBrush x:Key="TrackBg" Color="#27272A" />
+                    <SolidColorBrush x:Key="Accent" Color="#F87171" />
+                </ResourceDictionary>
+            </ResourceDictionary.ThemeDictionaries>
+
+            <conv:TypeBrushConverter x:Key="TypeBg" />
+            <conv:TypeBrushConverter x:Key="TypeFg" Foreground="True" />
+
+            <!-- Insignia de tipo: misma paleta que la web -->
+            <DataTemplate x:Key="TypeBadge" x:DataType="core:Ref">
+                <Border Background="{Binding Identifier, Converter={StaticResource TypeBg}}"
+                        CornerRadius="10" Padding="8,2" Margin="0,0,4,0">
+                    <TextBlock Text="{Binding Name}" FontSize="11" FontWeight="SemiBold"
+                               Foreground="{Binding Identifier, Converter={StaticResource TypeFg}}" />
+                </Border>
+            </DataTemplate>
+        </ResourceDictionary>
+    </Application.Resources>
+
+    <Application.Styles>
+        <FluentTheme />
+
+        <Style Selector="Border.card">
+            <Setter Property="Background" Value="{DynamicResource CardBg}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource CardBorder}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="14" />
+            <Setter Property="Padding" Value="18" />
+        </Style>
+        <Style Selector="TextBlock.muted">
+            <Setter Property="Foreground" Value="{DynamicResource Muted}" />
+        </Style>
+        <Style Selector="TextBlock.h2">
+            <Setter Property="FontSize" Value="16" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Margin" Value="0,0,0,12" />
+        </Style>
+        <Style Selector="TextBlock.mono">
+            <Setter Property="FontFamily" Value="Consolas, Menlo, monospace" />
+        </Style>
+        <Style Selector="Button.chip">
+            <Setter Property="CornerRadius" Value="14" />
+            <Setter Property="Padding" Value="12,4" />
+            <Setter Property="Margin" Value="0,0,6,6" />
+        </Style>
+        <Style Selector="Button.chip.current">
+            <Setter Property="Background" Value="{DynamicResource Accent}" />
+            <Setter Property="Foreground" Value="White" />
+        </Style>
+        <Style Selector="Ellipse.status">
+            <Setter Property="Fill" Value="IndianRed" />
+        </Style>
+        <Style Selector="Ellipse.status.online">
+            <Setter Property="Fill" Value="MediumSeaGreen" />
+        </Style>
+        <Style Selector="Ellipse.status.offline">
+            <Setter Property="Fill" Value="Orange" />
+        </Style>
+        <Style Selector="ToggleButton.typeToggle">
+            <Setter Property="Opacity" Value="0.4" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Padding" Value="2" />
+            <Setter Property="Margin" Value="0,0,4,6" />
+        </Style>
+        <Style Selector="ToggleButton.typeToggle:checked">
+            <Setter Property="Opacity" Value="1" />
+        </Style>
+        <Style Selector="ToggleButton.typeToggle:checked /template/ ContentPresenter">
+            <Setter Property="Background" Value="Transparent" />
+        </Style>
+    </Application.Styles>
+</Application>

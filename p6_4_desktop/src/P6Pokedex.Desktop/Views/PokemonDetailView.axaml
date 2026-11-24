@@ -1,0 +1,239 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:P6Pokedex.Desktop.ViewModels"
+             xmlns:core="using:P6Pokedex.Core"
+             x:Class="P6Pokedex.Desktop.Views.PokemonDetailView"
+             x:DataType="vm:PokemonDetailViewModel"
+             x:Name="Root">
+
+    <ScrollViewer>
+        <StackPanel Spacing="16" Margin="0,0,12,16">
+            <TextBlock Text="{Binding Error}" Foreground="IndianRed"
+                       IsVisible="{Binding Error, Converter={x:Static ObjectConverters.IsNotNull}}" />
+
+            <!-- Cabecera: artwork, número, nombre, tipos -->
+            <Border Classes="card" Padding="0" ClipToBounds="True">
+                <Panel>
+                    <Border Background="{Binding HeaderBrush}" Opacity="0.16" />
+                    <Grid ColumnDefinitions="260,*" Margin="20">
+                        <Panel Width="240" Height="240">
+                            <Image Source="{Binding Artwork}" />
+                            <TextBlock Text="?" Classes="muted" FontSize="72" FontWeight="Bold"
+                                       HorizontalAlignment="Center" VerticalAlignment="Center"
+                                       IsVisible="{Binding ArtworkMissing}" />
+                            <ProgressBar IsIndeterminate="True" Width="80" VerticalAlignment="Bottom"
+                                         IsVisible="{Binding IsLoading}" />
+                        </Panel>
+                        <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="6" Margin="16,0,0,0">
+                            <TextBlock Text="{Binding DexNumber}" Classes="muted mono" />
+                            <TextBlock Text="{Binding Title}" FontSize="36" FontWeight="Bold" />
+                            <TextBlock Text="{Binding FormLabel}" FontSize="18" Classes="muted"
+                                       IsVisible="{Binding FormLabel, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                            <TextBlock Text="{Binding Detail.Genus}" Classes="muted" />
+                            <ItemsControl ItemsSource="{Binding Detail.Types}" ItemTemplate="{StaticResource TypeBadge}">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <StackPanel Orientation="Horizontal" />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                            </ItemsControl>
+                            <TextBlock Text="{Binding Category}" Foreground="DarkGoldenrod" FontWeight="SemiBold"
+                                       FontSize="12"
+                                       IsVisible="{Binding Category, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                        </StackPanel>
+                    </Grid>
+                </Panel>
+            </Border>
+
+            <!-- Formas (megas, gigamax...) -->
+            <ItemsControl ItemsSource="{Binding Varieties}" IsVisible="{Binding HasVarieties}">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <WrapPanel />
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:VarietyButton">
+                        <Button Classes="chip" Classes.current="{Binding IsCurrent}" Content="{Binding Label}"
+                                Command="{Binding #Root.((vm:PokemonDetailViewModel)DataContext).ShowPokemonCommand}"
+                                CommandParameter="{Binding PokemonId}" />
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+
+            <Grid ColumnDefinitions="*,16,*" RowDefinitions="Auto,16,Auto">
+                <!-- Estadísticas -->
+                <Border Classes="card">
+                    <StackPanel>
+                        <TextBlock Classes="h2" Text="Estadísticas base" />
+                        <ItemsControl ItemsSource="{Binding Stats}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="vm:StatRow">
+                                    <Grid ColumnDefinitions="90,44,*" Margin="0,3">
+                                        <TextBlock Text="{Binding Label}" Classes="muted"
+                                                   FontWeight="{Binding IsTotal, Converter={x:Static vm:Converters.BoolToBold}}" />
+                                        <TextBlock Grid.Column="1" Text="{Binding Value}" Classes="mono"
+                                                   FontWeight="SemiBold" HorizontalAlignment="Right" Margin="0,0,10,0" />
+                                        <ProgressBar Grid.Column="2" Minimum="0" Maximum="100" Value="{Binding Percent}"
+                                                     Foreground="{Binding BarBrush}" Background="{DynamicResource TrackBg}"
+                                                     Height="10" MinHeight="10" MinWidth="0" CornerRadius="5"
+                                                     IsVisible="{Binding !IsTotal}" />
+                                    </Grid>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </Border>
+
+                <!-- Debilidades -->
+                <Border Grid.Column="2" Classes="card">
+                    <StackPanel>
+                        <TextBlock Classes="h2" Text="Debilidades y resistencias" />
+                        <ItemsControl ItemsSource="{Binding MatchupGroups}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="core:Presentation+MatchupGroup">
+                                    <StackPanel Margin="0,0,0,10" Spacing="4">
+                                        <TextBlock Classes="muted" FontSize="11" FontWeight="SemiBold"
+                                                   Text="{Binding Title}" />
+                                        <ItemsControl ItemsSource="{Binding Types}" ItemTemplate="{StaticResource TypeBadge}">
+                                            <ItemsControl.ItemsPanel>
+                                                <ItemsPanelTemplate>
+                                                    <WrapPanel />
+                                                </ItemsPanelTemplate>
+                                            </ItemsControl.ItemsPanel>
+                                        </ItemsControl>
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </Border>
+
+                <!-- Datos -->
+                <Border Grid.Row="2" Classes="card">
+                    <StackPanel>
+                        <TextBlock Classes="h2" Text="Datos" />
+                        <ItemsControl ItemsSource="{Binding Facts}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="vm:Fact">
+                                    <Grid ColumnDefinitions="140,*" Margin="0,3">
+                                        <TextBlock Text="{Binding Label}" Classes="muted" />
+                                        <TextBlock Grid.Column="1" Text="{Binding Value}" FontWeight="SemiBold" />
+                                    </Grid>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </Border>
+
+                <!-- Habilidades -->
+                <Border Grid.Row="2" Grid.Column="2" Classes="card">
+                    <StackPanel>
+                        <TextBlock Classes="h2" Text="Habilidades" />
+                        <ItemsControl ItemsSource="{Binding Abilities}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="vm:AbilityRow">
+                                    <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,3">
+                                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" />
+                                        <Border IsVisible="{Binding IsHidden}" Background="{DynamicResource TrackBg}"
+                                                CornerRadius="4" Padding="6,1">
+                                            <TextBlock Text="oculta" FontSize="11" Classes="muted" />
+                                        </Border>
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </Border>
+            </Grid>
+
+            <!-- Cadena evolutiva -->
+            <Border Classes="card">
+                <StackPanel>
+                    <TextBlock Classes="h2" Text="Cadena evolutiva" />
+                    <TextBlock Text="{Binding EvolvesText}" Classes="muted"
+                               IsVisible="{Binding EvolvesText, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                    <ItemsControl ItemsSource="{Binding EvolutionStages}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <WrapPanel />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="x:Object">
+                                <ItemsControl ItemsSource="{ReflectionBinding}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="vm:EvolutionButton">
+                                            <StackPanel Orientation="Horizontal">
+                                                <TextBlock Text="→" Classes="muted" VerticalAlignment="Center"
+                                                           Margin="4,0,10,6" IsVisible="{Binding ShowArrow}" />
+                                                <Button Classes="chip" Classes.current="{Binding IsCurrent}"
+                                                        Content="{Binding Name}"
+                                                        Command="{Binding #Root.((vm:PokemonDetailViewModel)DataContext).ShowPokemonCommand}"
+                                                        CommandParameter="{Binding PokemonId}" />
+                                            </StackPanel>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </Border>
+
+            <!-- Movimientos -->
+            <Border Classes="card">
+                <StackPanel Spacing="12">
+                    <Grid ColumnDefinitions="*,Auto,Auto">
+                        <TextBlock Classes="h2" Text="Movimientos" Margin="0" VerticalAlignment="Center" />
+                        <ProgressBar Grid.Column="1" IsIndeterminate="True" Width="60" Margin="0,0,12,0"
+                                     IsVisible="{Binding IsLoadingMoves}" />
+                        <ComboBox Grid.Column="2" ItemsSource="{Binding VersionGroups}"
+                                  SelectedItem="{Binding SelectedVersionGroup}" MinWidth="240">
+                            <ComboBox.ItemTemplate>
+                                <DataTemplate x:DataType="vm:VersionGroupOption">
+                                    <TextBlock Text="{Binding Name}" />
+                                </DataTemplate>
+                            </ComboBox.ItemTemplate>
+                        </ComboBox>
+                    </Grid>
+                    <ItemsControl ItemsSource="{Binding LearnsetGroups}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:LearnsetGroup">
+                                <StackPanel Margin="0,0,0,16">
+                                    <TextBlock Text="{Binding Header}" FontWeight="SemiBold" Margin="0,0,0,6" />
+                                    <Grid ColumnDefinitions="50,*,110,80,70,80,50" Margin="0,0,0,4">
+                                        <TextBlock Text="NV." Classes="muted" FontSize="11" />
+                                        <TextBlock Grid.Column="1" Text="MOVIMIENTO" Classes="muted" FontSize="11" />
+                                        <TextBlock Grid.Column="2" Text="TIPO" Classes="muted" FontSize="11" />
+                                        <TextBlock Grid.Column="3" Text="CLASE" Classes="muted" FontSize="11" />
+                                        <TextBlock Grid.Column="4" Text="POT." Classes="muted" FontSize="11" HorizontalAlignment="Right" />
+                                        <TextBlock Grid.Column="5" Text="PREC." Classes="muted" FontSize="11" HorizontalAlignment="Right" />
+                                        <TextBlock Grid.Column="6" Text="PP" Classes="muted" FontSize="11" HorizontalAlignment="Right" />
+                                    </Grid>
+                                    <ItemsControl ItemsSource="{Binding Rows}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate x:DataType="vm:LearnsetRow">
+                                                <Grid ColumnDefinitions="50,*,110,80,70,80,50" Margin="0,3">
+                                                    <TextBlock Text="{Binding Level}" Classes="mono" />
+                                                    <TextBlock Grid.Column="1" Text="{Binding Name}" FontWeight="SemiBold" />
+                                                    <ContentControl Grid.Column="2" Content="{Binding Type}"
+                                                                    ContentTemplate="{StaticResource TypeBadge}"
+                                                                    HorizontalAlignment="Left" />
+                                                    <TextBlock Grid.Column="3" Text="{Binding DamageClass}" />
+                                                    <TextBlock Grid.Column="4" Text="{Binding Power}" Classes="mono" HorizontalAlignment="Right" />
+                                                    <TextBlock Grid.Column="5" Text="{Binding Accuracy}" Classes="mono" HorizontalAlignment="Right" />
+                                                    <TextBlock Grid.Column="6" Text="{Binding Pp}" Classes="mono" HorizontalAlignment="Right" />
+                                                </Grid>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </StackPanel>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

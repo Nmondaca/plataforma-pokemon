@@ -1,0 +1,17 @@
+# Secretos
+.env
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+
+# Datos descargados (se regeneran con python -m ingestion.download)
+**/data/
+
+# Sistema
+.DS_Store
+Thumbs.db
+.vscode/

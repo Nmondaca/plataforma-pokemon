@@ -1,0 +1,97 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:P6Pokedex.Desktop.ViewModels"
+             xmlns:views="using:P6Pokedex.Desktop.Views"
+             x:Class="P6Pokedex.Desktop.Views.PokedexView"
+             x:DataType="vm:PokedexViewModel">
+
+    <Grid ColumnDefinitions="430,*">
+        <!-- Columna izquierda: búsqueda, filtros y listado -->
+        <DockPanel Grid.Column="0" Margin="0,0,16,8">
+            <StackPanel DockPanel.Dock="Top" Spacing="8" Margin="0,0,0,8">
+                <TextBox Text="{Binding SearchText}" PlaceholderText="Buscar (tolera errores: «pikachuu»)" />
+                <Grid ColumnDefinitions="*,8,*">
+                    <ComboBox ItemsSource="{Binding TypeOptions}" SelectedItem="{Binding SelectedType}"
+                              HorizontalAlignment="Stretch">
+                        <ComboBox.ItemTemplate>
+                            <DataTemplate x:DataType="vm:TypeOption">
+                                <TextBlock Text="{Binding Name}" />
+                            </DataTemplate>
+                        </ComboBox.ItemTemplate>
+                    </ComboBox>
+                    <ComboBox Grid.Column="2" ItemsSource="{Binding GenerationOptions}"
+                              SelectedItem="{Binding SelectedGeneration}" HorizontalAlignment="Stretch">
+                        <ComboBox.ItemTemplate>
+                            <DataTemplate x:DataType="vm:GenerationOption">
+                                <TextBlock Text="{Binding Name}" />
+                            </DataTemplate>
+                        </ComboBox.ItemTemplate>
+                    </ComboBox>
+                </Grid>
+                <Grid ColumnDefinitions="*,8,Auto">
+                    <ComboBox ItemsSource="{Binding SortOptions}" SelectedItem="{Binding SelectedSort}"
+                              HorizontalAlignment="Stretch">
+                        <ComboBox.ItemTemplate>
+                            <DataTemplate x:DataType="vm:SortOption">
+                                <TextBlock Text="{Binding Name}" />
+                            </DataTemplate>
+                        </ComboBox.ItemTemplate>
+                    </ComboBox>
+                    <CheckBox Grid.Column="2" Content="Incluir formas" IsChecked="{Binding IncludeForms}" />
+                </Grid>
+                <Grid ColumnDefinitions="*,Auto">
+                    <TextBlock Classes="muted" FontSize="12" Text="{Binding ResultsLabel}" />
+                    <ProgressBar Grid.Column="1" IsIndeterminate="True" Width="60"
+                                 IsVisible="{Binding IsLoading}" />
+                </Grid>
+                <TextBlock Text="{Binding Error}" Foreground="IndianRed" TextWrapping="Wrap"
+                           IsVisible="{Binding Error, Converter={x:Static ObjectConverters.IsNotNull}}" />
+            </StackPanel>
+
+            <Button DockPanel.Dock="Bottom" Content="Cargar más" Command="{Binding LoadMoreCommand}"
+                    IsVisible="{Binding CanLoadMore}" HorizontalAlignment="Stretch"
+                    HorizontalContentAlignment="Center" Margin="0,8,0,0" />
+
+            <ListBox ItemsSource="{Binding Items}" SelectedItem="{Binding SelectedItem}"
+                     Background="Transparent">
+                <ListBox.ItemTemplate>
+                    <DataTemplate x:DataType="vm:PokemonItemViewModel">
+                        <Grid ColumnDefinitions="56,*" Height="58">
+                            <Panel Width="52" Height="52">
+                                <Image Source="{Binding Sprite}" />
+                                <TextBlock Text="?" Classes="muted" FontSize="22" FontWeight="Bold"
+                                           HorizontalAlignment="Center" VerticalAlignment="Center"
+                                           IsVisible="{Binding SpriteMissing}" />
+                            </Panel>
+                            <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="10,0,0,0" Spacing="3">
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <TextBlock Text="{Binding DexNumber}" Classes="muted mono" FontSize="12"
+                                               VerticalAlignment="Center" />
+                                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold" />
+                                    <TextBlock Text="{Binding FormLabel}" Classes="muted" FontSize="12"
+                                               VerticalAlignment="Center"
+                                               IsVisible="{Binding FormLabel, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                                </StackPanel>
+                                <ItemsControl ItemsSource="{Binding Types}" ItemTemplate="{StaticResource TypeBadge}">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <StackPanel Orientation="Horizontal" />
+                                        </ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                </ItemsControl>
+                            </StackPanel>
+                        </Grid>
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+            </ListBox>
+        </DockPanel>
+
+        <!-- Columna derecha: ficha -->
+        <Panel Grid.Column="1">
+            <TextBlock Text="Selecciona un Pokémon de la lista" Classes="muted"
+                       HorizontalAlignment="Center" VerticalAlignment="Center"
+                       IsVisible="{Binding !Detail.HasDetail}" />
+            <views:PokemonDetailView DataContext="{Binding Detail}" IsVisible="{Binding HasDetail}" />
+        </Panel>
+    </Grid>
+</UserControl>

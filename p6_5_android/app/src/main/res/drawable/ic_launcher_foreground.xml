@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Ícono propio: una ficha con líneas de datos (no usa arte de la franquicia). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <path android:fillColor="#FFFFFF"
+        android:pathData="M36,30h36a4,4 0 0 1 4,4v40a4,4 0 0 1 -4,4h-36a4,4 0 0 1 -4,-4v-40a4,4 0 0 1 4,-4z" />
+    <path android:fillColor="#DC2626" android:pathData="M42,40h24v4h-24z" />
+    <path android:fillColor="#F4A3A3" android:pathData="M42,50h18v3h-18z" />
+    <path android:fillColor="#F4A3A3" android:pathData="M42,57h22v3h-22z" />
+    <path android:fillColor="#F4A3A3" android:pathData="M42,64h14v3h-14z" />
+</vector>

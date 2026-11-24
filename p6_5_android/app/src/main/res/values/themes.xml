@@ -1,0 +1,4 @@
+<resources>
+    <!-- Tema base de la ventana (Compose dibuja el resto con PokedexTheme). -->
+    <style name="Theme.P6Pokedex" parent="android:Theme.Material.NoActionBar" />
+</resources>

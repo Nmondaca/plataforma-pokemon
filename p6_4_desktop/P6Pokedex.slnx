@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/P6Pokedex.Core/P6Pokedex.Core.csproj" />
+    <Project Path="src/P6Pokedex.Desktop/P6Pokedex.Desktop.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/P6Pokedex.Tests/P6Pokedex.Tests.csproj" />
+  </Folder>
+</Solution>

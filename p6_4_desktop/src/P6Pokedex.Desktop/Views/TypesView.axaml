@@ -1,0 +1,118 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:P6Pokedex.Desktop.ViewModels"
+             x:Class="P6Pokedex.Desktop.Views.TypesView"
+             x:DataType="vm:TypesViewModel">
+
+    <ScrollViewer>
+        <StackPanel Spacing="20" Margin="0,0,12,16">
+            <TextBlock Text="{Binding Error}" Foreground="IndianRed"
+                       IsVisible="{Binding Error, Converter={x:Static ObjectConverters.IsNotNull}}" />
+
+            <!-- Calculadora defensiva -->
+            <Border Classes="card">
+                <StackPanel Spacing="12">
+                    <TextBlock Classes="h2" Text="Calculadora defensiva" Margin="0" />
+                    <TextBlock Classes="muted" FontSize="12"
+                               Text="Elige uno o dos tipos: se muestra qué daño recibe esa combinación de cada tipo atacante." />
+                    <ItemsControl ItemsSource="{Binding Toggles}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <WrapPanel />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:TypeToggle">
+                                <ToggleButton Classes="typeToggle" IsChecked="{Binding IsSelected}">
+                                    <ContentControl Content="{Binding Type}" ContentTemplate="{StaticResource TypeBadge}" />
+                                </ToggleButton>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <ItemsControl ItemsSource="{Binding Results}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <WrapPanel />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:MatchupResult">
+                                <Border BorderBrush="{DynamicResource CardBorder}" BorderThickness="1"
+                                        CornerRadius="8" Padding="10,6" Margin="0,0,8,8" Width="170">
+                                    <Grid ColumnDefinitions="*,Auto">
+                                        <ContentControl Content="{Binding Type}" ContentTemplate="{StaticResource TypeBadge}"
+                                                        HorizontalAlignment="Left" />
+                                        <TextBlock Grid.Column="1" Text="{Binding Label}" FontWeight="Bold" Classes="mono"
+                                                   Foreground="{Binding LabelBrush}" VerticalAlignment="Center" />
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </Border>
+
+            <!-- Matriz completa -->
+            <Border Classes="card">
+                <StackPanel Spacing="10">
+                    <TextBlock Classes="h2" Text="Matriz completa" Margin="0" />
+                    <TextBlock Classes="muted" FontSize="12"
+                               Text="Filas: tipo del ataque. Columnas: tipo del Pokémon que lo recibe. Pasa el cursor por una celda para ver el detalle." />
+                    <StackPanel>
+                        <StackPanel Orientation="Horizontal">
+                            <Border Width="100" />
+                            <ItemsControl ItemsSource="{Binding Columns}">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <StackPanel Orientation="Horizontal" />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:MatrixHeader">
+                                        <Border Width="36" Height="24" Margin="1" CornerRadius="4"
+                                                Background="{Binding Type.Identifier, Converter={StaticResource TypeBg}}"
+                                                ToolTip.Tip="{Binding Type.Name}">
+                                            <TextBlock Text="{Binding Short}" FontSize="10" FontWeight="SemiBold"
+                                                       HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                       Foreground="{Binding Type.Identifier, Converter={StaticResource TypeFg}}" />
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                        <ItemsControl ItemsSource="{Binding Matrix}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="vm:MatrixRow">
+                                    <StackPanel Orientation="Horizontal">
+                                        <ContentControl Width="100" Content="{Binding Attacker}"
+                                                        ContentTemplate="{StaticResource TypeBadge}"
+                                                        HorizontalAlignment="Left" VerticalAlignment="Center" />
+                                        <ItemsControl ItemsSource="{Binding Cells}">
+                                            <ItemsControl.ItemsPanel>
+                                                <ItemsPanelTemplate>
+                                                    <StackPanel Orientation="Horizontal" />
+                                                </ItemsPanelTemplate>
+                                            </ItemsControl.ItemsPanel>
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate x:DataType="vm:MatrixCell">
+                                                    <Border Width="36" Height="26" Margin="1" CornerRadius="3"
+                                                            Background="{Binding Background}"
+                                                            BorderBrush="{DynamicResource CardBorder}" BorderThickness="1"
+                                                            ToolTip.Tip="{Binding Tooltip}">
+                                                        <TextBlock Text="{Binding Label}" FontWeight="Bold"
+                                                                   Foreground="{Binding Foreground}"
+                                                                   HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                                    </Border>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>
