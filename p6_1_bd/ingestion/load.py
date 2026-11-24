@@ -61,10 +61,10 @@ def reset_schema(conn: psycopg.Connection) -> None:
 def load_all(conn: psycopg.Connection, raw_dir: Path = RAW_DIR) -> dict[str, int]:
     if not raw_dir.exists():
         raise FileNotFoundError(f"{raw_dir} no existe: ejecuta antes python -m ingestion.download")
-    ensure_at_head(conn)
     start = time.perf_counter()
     counts: dict[str, int] = {}
     with conn.transaction(), conn.cursor() as cur:
+        ensure_at_head(conn)  # dentro de la transacción: load_all hace su propio commit
         cur.execute(sql.SQL("TRUNCATE {}").format(
             sql.SQL(", ").join(sql.Identifier(s.table) for s in TABLES)
         ))

@@ -4,7 +4,9 @@ Revision ID: 0001
 Revises:
 """
 
-from ingestion.schema import run_sql_file
+from alembic import op
+
+from ingestion.schema import LEGACY_MESSAGE, run_sql_file
 
 revision = "0001"
 down_revision = None
@@ -13,6 +15,8 @@ depends_on = None
 
 
 def upgrade() -> None:
+    if op.get_bind().exec_driver_sql("SELECT to_regclass('public.pokemon')").scalar() is not None:
+        raise RuntimeError(LEGACY_MESSAGE)
     run_sql_file("0001_base.up.sql")
 
 

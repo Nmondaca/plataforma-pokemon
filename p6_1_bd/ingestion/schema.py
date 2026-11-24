@@ -10,6 +10,12 @@ from ingestion.config import ROOT, sqlalchemy_url
 MIGRATIONS_DIR = ROOT / "migrations"
 
 
+LEGACY_MESSAGE = (
+    "La base tiene el esquema anterior a Alembic. Ejecuta "
+    "'uv run alembic stamp 0001' y luego 'uv run alembic upgrade head'."
+)
+
+
 class SchemaNotReady(RuntimeError):
     """La base no está en la última revisión del esquema."""
 
@@ -49,10 +55,7 @@ def ensure_at_head(conn: psycopg.Connection) -> None:
         return
     if current is None:
         if conn.execute("SELECT to_regclass('public.pokemon')").fetchone()[0] is not None:
-            raise SchemaNotReady(
-                "La base tiene el esquema anterior a Alembic. Ejecuta "
-                "'uv run alembic stamp 0001' y luego 'uv run alembic upgrade head'."
-            )
+            raise SchemaNotReady(LEGACY_MESSAGE)
         raise SchemaNotReady("La base está vacía. Ejecuta 'uv run alembic upgrade head'.")
     raise SchemaNotReady(
         f"El esquema está en la revisión {current} y la última es {head}. "
