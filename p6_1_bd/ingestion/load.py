@@ -1,18 +1,24 @@
 """Carga los CSV descargados en Postgres.
 
-Recarga completa en UNA transacción: TRUNCATE de todas las tablas de datos y COPY en orden de
-dependencias. Si cualquier fila viola una restricción (FK, CHECK, PK), se revierte todo y la base
-queda como estaba. Al final se registra la carga en load_log.
+Recarga completa en UNA transacción: SET CONSTRAINTS ALL DEFERRED, DELETE de todas las tablas de
+datos en orden inverso de dependencias y COPY en orden. Los equipos guardados (esquema teams) no
+se tocan: sus FK hacia el catálogo son DEFERRABLE y se revisan al commit, así que si la carga nueva
+deja a un equipo apuntando a algo que ya no existe, o cualquier fila viola una restricción (FK,
+CHECK, PK), se revierte todo y la base queda como estaba. Al final se registra la carga en load_log.
 
 Uso:
-    python -m ingestion.load                 # recarga los datos
-    python -m ingestion.load --reset-schema  # borra y recrea el esquema antes de cargar
+    python -m ingestion.load                       # recarga los datos
+    python -m ingestion.load --reset-schema        # borra y recrea el esquema (pregunta si hay
+                                                   # equipos guardados) antes de cargar
+    python -m ingestion.load --reset-schema --yes  # ídem, sin preguntar
 """
 
 import argparse
 import csv
 import json
+import sys
 import time
+from collections.abc import Callable
 from pathlib import Path
 
 import psycopg
@@ -58,12 +64,35 @@ def copy_table(cur: psycopg.Cursor, spec: TableSpec, raw_dir: Path) -> int:
     return count
 
 
-def reset_schema(conn: psycopg.Connection) -> None:
-    """Borra el esquema public y lo recrea con las migraciones (en la base de esta conexión)."""
+def _ask(message: str) -> bool:
+    return input(message).strip().lower() in ("s", "si", "sí")
+
+
+def reset_schema(
+    conn: psycopg.Connection,
+    *,
+    assume_yes: bool = False,
+    confirm: Callable[[str], bool] = _ask,
+) -> bool:
+    """Borra los esquemas teams y public y los recrea con las migraciones (en la base de esta
+    conexión).
+
+    Si hay equipos guardados pide confirmación; sin terminal interactiva no borra nada salvo
+    assume_yes. Devuelve False si se canceló (no se borró nada).
+    """
     with conn.transaction():
+        n_teams = 0
+        if conn.execute("SELECT to_regclass('teams.team')").fetchone()[0] is not None:
+            n_teams = conn.execute("SELECT count(*) FROM teams.team").fetchone()[0]
+        if n_teams and not assume_yes:
+            message = f"Se borrarán {n_teams} equipos guardados. ¿Continuar? [s/N] "
+            if not sys.stdin.isatty() or not confirm(message):
+                return False
+        conn.execute("DROP SCHEMA IF EXISTS teams CASCADE")
         conn.execute("DROP SCHEMA public CASCADE")
         conn.execute("CREATE SCHEMA public")
     upgrade(conn.info.dbname)
+    return True
 
 
 def load_all(conn: psycopg.Connection, raw_dir: Path = RAW_DIR) -> dict[str, int]:
@@ -73,9 +102,12 @@ def load_all(conn: psycopg.Connection, raw_dir: Path = RAW_DIR) -> dict[str, int
     counts: dict[str, int] = {}
     with conn.transaction(), conn.cursor() as cur:
         ensure_at_head(conn)  # dentro de la transacción: load_all hace su propio commit
-        cur.execute(sql.SQL("TRUNCATE {}").format(
-            sql.SQL(", ").join(sql.Identifier(s.table) for s in TABLES)
-        ))
+        # Las FK de teams hacia el catálogo se revisan al commit; las del catálogo siguen
+        # inmediatas, por eso se vacía en orden inverso de dependencias. (TRUNCATE no sirve:
+        # rechaza vaciar tablas referenciadas desde teams sin vaciar también teams.)
+        cur.execute("SET CONSTRAINTS ALL DEFERRED")
+        for spec in reversed(TABLES):
+            cur.execute(sql.SQL("DELETE FROM {}").format(sql.Identifier(spec.table)))
         for spec in TABLES:
             counts[spec.table] = copy_table(cur, spec, raw_dir)
             print(f"  {spec.table:<24} {counts[spec.table]:>9,}")
@@ -92,11 +124,14 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--reset-schema", action="store_true",
                         help="borra y recrea el esquema con las migraciones de Alembic")
+    parser.add_argument("--yes", action="store_true",
+                        help="con --reset-schema, no pide confirmación si hay equipos guardados")
     args = parser.parse_args()
 
     with psycopg.connect(conninfo()) as conn:
         if args.reset_schema:
-            reset_schema(conn)
+            if not reset_schema(conn, assume_yes=args.yes):
+                sys.exit("cancelado: no se borró nada")
             print("esquema recreado")
         t0 = time.perf_counter()
         counts = load_all(conn)
