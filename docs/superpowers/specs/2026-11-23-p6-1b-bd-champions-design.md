@@ -1,6 +1,6 @@
 # P6.1b: base de datos lista para Champions (diseño)
 
-Fecha: 2026-11-23 · Estado: borrador para aprobación
+Fecha: 2026-11-23 · Estado: implementado (2026-11-24). Nota: en vez de una sola migración 0002 se hicieron tres, `0002` catálogo, `0003` vistas de Champions y `0004` equipos, una por tarea; el resultado en `head` es el mismo.
 
 ## 1. Intención
 

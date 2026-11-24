@@ -40,7 +40,7 @@ P6_pokemon/
 | **P6.3** | Pokédex web: listado con búsqueda y filtros, ficha, learnsets por juego, tabla de tipos | Next.js 16 (TypeScript, Tailwind) | 25–40 h | **Hecho** |
 | **P6.4** | Pokédex de escritorio con modo offline (snapshot SQLite) | C# .NET 10 + Avalonia 12 (MVVM) | 25–40 h | **Hecho** |
 | **P6.5** | Pokédex Android offline-first (snapshot dentro del APK; API opcional por Wi-Fi) | Kotlin 2.1 + Jetpack Compose (Material 3) | 30–50 h | **Hecho** (falta probar en dispositivo) |
-| P6.1b | BD avanzada: formas, textos de efectos, objetos, naturalezas, reglas de Champions; migraciones con Alembic | PostgreSQL + Alembic | 15–30 h | Pendiente |
+| **P6.1b** | BD avanzada: formas, textos de efectos, objetos, naturalezas, lista de Champions, `showdown_id`, esquema de equipos; migraciones con Alembic | PostgreSQL + Alembic | 15–30 h | **Hecho** |
 | P6.6 | Estrategia Champions: team builder, calculadora de daño, speed tiers, simulación | Motor de Showdown (MIT) + `@smogon/calc` | 60–150+ h | Pendiente |
 
 **Decisiones de arquitectura**
@@ -54,8 +54,9 @@ P6_pokemon/
 cp .env.example .env
 docker compose up -d db                    # Postgres 18 en localhost:5434
 cd p6_1_bd && uv sync
+uv run alembic upgrade head                # crea el esquema (migraciones 0001 a 0004)
 uv run python -m ingestion.download        # CSV de PokéAPI → data/raw/<commit>/ + manifest.json
-uv run python -m ingestion.load            # recarga completa (--reset-schema para recrear)
+uv run python -m ingestion.load            # recarga completa del catálogo (no toca los equipos)
 uv run python -m ingestion.validate        # chequeos de negocio y prueba de humo
 cd .. && docker compose up -d --build api  # API en http://localhost:8000/docs
 docker compose up -d --build web           # Pokédex en http://localhost:3000
@@ -63,6 +64,8 @@ cd p6_2_api && uv run python -m snapshot.export   # snapshot offline → data/po
 cd ../p6_4_desktop && dotnet run --project src/P6Pokedex.Desktop   # app de escritorio
 cd ../p6_5_android && ./gradlew assembleRelease   # APK → app/build/outputs/apk/release (copia en dist/)
 ```
+
+**Base ya existente de antes de P6.1b** (creada con el antiguo `db/schema.sql`, sin `alembic_version`): correr primero `uv run alembic stamp 0001` y luego `uv run alembic upgrade head`; sin el `stamp`, `ingestion.load` y `alembic upgrade` se detienen con un mensaje que lo indica. `ingestion.load --reset-schema [--yes]` borra y recrea los esquemas `public` y `teams`, es decir, **también los equipos guardados**: si existen, pide confirmación (sin terminal interactiva cancela, salvo `--yes`).
 
 Android sin Android Studio: JDK 17 + SDK por línea de comandos en `%LOCALAPPDATA%\Android\Sdk` (`platform-tools`, `platforms;android-35`, `build-tools;35.0.0`) + Gradle wrapper 8.11.1.
 
@@ -75,7 +78,7 @@ Para desarrollar con recarga automática:
 
 ## 4. P6.1: base de datos relacional (hecho)
 
-**Resultado:** 22 tablas de datos + `load_log`, ~682 mil filas (638 mil en `pokemon_moves`), carga en ~34 s, BD de 76 MB, 21 tests. Modelo en [p6_1_bd/docs/modelo_datos.md](p6_1_bd/docs/modelo_datos.md).
+**Resultado (P6.1 original):** 22 tablas de datos + `load_log`, ~682 mil filas (638 mil en `pokemon_moves`), carga en ~34 s, BD de 76 MB, 21 tests. Modelo en [p6_1_bd/docs/modelo_datos.md](p6_1_bd/docs/modelo_datos.md).
 
 **Decisiones técnicas (para el README)**
 - **Datos reproducibles:** los CSV se descargan desde un commit fijo de PokéAPI (`POKEAPI_REF`), con un manifiesto de SHA-256. Cada carga queda registrada en `load_log` (commit, filas por tabla y duración).
@@ -87,6 +90,19 @@ Para desarrollar con recarga automática:
 - **`level` forma parte de la PK de `pokemon_moves`:** un mismo movimiento se aprende a distintos niveles (9.437 casos).
 - **Validaciones en dos niveles:** errores (fallan el proceso) y advertencias (vacíos tolerados de la fuente). Advertencia actual: 3 habilidades nuevas (`aura-guard`, `eelevate`, `fire-mane`) no tienen nombre en español.
 - **Índices de trigramas (`pg_trgm`)** sobre los nombres, para la búsqueda de P6.2. Con el volumen actual (~12 mil nombres), el planificador prefiere el barrido secuencial (3 ms) y es correcto: el índice rinde a mayor escala.
+
+## 4b. P6.1b: base lista para Champions (hecho)
+
+**Resultado:** 36 tablas de datos en `public` + esquema `teams` (4 tablas), 732.730 filas cargadas en ~31 s (46–52 s medidos en la Tarea 4 durante el desarrollo), 65 tests en `p6_1_bd` (los de la base viva ya no se saltan) y 16 chequeos de `validate`. La suite de la API (35 tests) y el exportador del snapshot siguen sin cambios. Modelo en [p6_1_bd/docs/modelo_datos.md](p6_1_bd/docs/modelo_datos.md); diseño en [docs/superpowers/specs/2026-11-23-p6-1b-bd-champions-design.md](docs/superpowers/specs/2026-11-23-p6-1b-bd-champions-design.md).
+
+**Decisiones técnicas (para el README)**
+- **Alembic con SQL explícito:** cada migración es un par `.up.sql`/`.down.sql` en `migrations/sql/`, sin ORM ni autogenerate. Se dividió en cuatro migraciones: `0001` (el antiguo `schema.sql`), `0002` catálogo (naturalezas, objetos, formas, Pokédex, textos, vistas de descripción y `showdown_id`), `0003` vistas de Champions y `0004` equipos. El resultado en `head` es el mismo que con una sola migración nueva. Docker ya no monta `schema.sql` en el arranque.
+- **Descripciones en español desde el texto de los juegos:** PokéAPI no tiene prosa (efectos) en español; el último texto en español es de Espada/Escudo. Las vistas `v_*_description` usan el texto de los juegos (es) y, si falta, la prosa en inglés. Los textos se limpian (saltos de línea, `\f`, guiones blandos) a una sola línea y se descartan los vacíos.
+- **La Pokédex `champions` decide la lista:** `v_champions_pokemon` son las formas por defecto y las Megas de las especies de esa Pokédex (más formas con movimientos propios). Las Megas sin learnset propio heredan el de la forma por defecto de su especie (`v_champions_learnset`).
+- **`showdown_id` como columna generada** (minúsculas, sin guiones ni símbolos) en `pokemon`, `moves`, `abilities`, `items` y `natures`, con índice: el motor de Showdown se traduce sin tabla aparte. Las excepciones se corregirán en P6.6.
+- **Megas en equipos = forma base + Megapiedra:** un miembro no puede ser una forma solo de combate; un trigger lo rechaza en INSERT y en UPDATE. La Mega se deriva del objeto.
+- **Equipos en un esquema propio (`teams`)** con FK `DEFERRABLE` hacia el catálogo. La recarga usa `DELETE` en orden inverso + `COPY` con `SET CONSTRAINTS ALL DEFERRED` en una sola transacción, en lugar de `TRUNCATE` (que no se puede usar con tablas referenciadas por FK): los equipos sobreviven y, si la recarga deja un equipo huérfano, se revierte toda la carga. Costo: ~46–52 s medidos en la Tarea 4 frente a ~34 s con `TRUNCATE` antes de estas tablas.
+- **Hallazgos de los datos reales:** `items.csv` trae `roseli-berry` duplicada (se descarta el id 2279); se filtran los textos vacíos y un duplicado exacto en `move_effect_prose`; 3 habilidades siguen sin nombre en español (`aura-guard`, `eelevate`, `fire-mane`); 23 especies de la Pokédex de Champions no tienen learnset en PokéAPI (advertencia de `validate`).
 
 ## 5. P6.2: API REST (hecho)
 
@@ -168,8 +184,11 @@ Para desarrollar con recarga automática:
 
 ## 9. Pendientes y siguientes pasos
 
-- P6.1b: `pokemon_forms` y `pokemon_form_names` (hoy `charizard-mega-x` muestra el nombre de la especie, "Charizard"), `move_effects` (textos), objetos, naturalezas, `pokemon_species_flavor_text` y los métodos de evolución (nivel, piedra...).
-- Antes de P6.6: verificar la cobertura de mecánicas y regulaciones de Champions. PokéAPI ya trae un version group `champions` con sus learnsets.
+- P6.1b (queda): `pokemon_species_flavor_text` (textos de la Pokédex por juego) y los métodos de evolución (nivel, piedra...).
+- P6.6: verificar contra Showdown las mecánicas de Champions, los objetos permitidos y los puntos de estadística (topes y totales); la base solo guarda los puntos por stat de forma genérica.
+- P6.6: tabla de excepciones de `showdown_id` (formas y nombres donde la normalización automática no coincide con el id del motor).
+- P6.6: 23 especies de la Pokédex de Champions sin learnset en PokéAPI (p. ej. `arboliva`, `baxcalibur`, `cinderace`, `farfetchd`, `gogoat`): completar los movimientos desde Showdown.
+- La API, la web, el escritorio y el snapshot aún no usan formas, naturalezas ni objetos; se expondrán cuando P6.6 lo necesite.
 
 - P6.3 (opcional): selector de idioma es/en; tests end-to-end (Playwright).
 - P6.4 (opcional): tests de UI con Avalonia.Headless; trimming del ejecutable (requiere quitar el `ReflectionBinding` de la cadena evolutiva).
