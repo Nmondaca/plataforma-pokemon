@@ -40,6 +40,15 @@ services:
     depends_on:
       db:
         condition: service_healthy
+    # /health responde 503 si la base no contesta; urlopen falla con cualquier código >= 400.
+    # Se usa Python porque la imagen slim no trae curl.
+    healthcheck:
+      test: ["CMD", "python", "-c",
+             "import urllib.request; urllib.request.urlopen('http://localhost:8000/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
     restart: unless-stopped
 
   web:
@@ -55,7 +64,8 @@ services:
     ports:
       - "${WEB_PORT:-3000}:3000"
     depends_on:
-      - api
+      api:
+        condition: service_healthy
     restart: unless-stopped
 
 volumes:
