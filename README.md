@@ -41,6 +41,10 @@ flowchart TD
 | **Búsqueda con trigramas** (`pg_trgm`) | Encuentra "Pikachu" aunque se escriba "pikachuu" |
 | **Tipos de la web generados desde OpenAPI** | Si la API cambia un campo, la web no compila |
 | **Una interfaz con fuente en línea y sin conexión** | Las pantallas de escritorio y Android no necesitan saber de dónde vienen los datos |
+| **Total de los listados con `count(*) OVER ()`** en la misma consulta de la página | La búsqueda difusa se ejecuta una vez y no dos. Alternativas: conteo aparte (lo anterior, el doble de trabajo) o paginación por cursor sin total (la web y las apps muestran "N resultados") |
+| **`Cache-Control: public, max-age=3600`** en respuestas GET exitosas; `no-store` en `/health` | Los datos solo cambian al recargar la base. Una hora equilibra ahorro y frescura; se descartó ETag porque obliga a calcular la respuesta igual |
+| **`/health` responde 503** si la base no contesta en 3 s | Un healthcheck distingue "no disponible" de un error de programación (500). Compose lo usa para que la web espere a una API sana |
+| **CI sin base de datos** (GitHub Actions) | Lint, pruebas unitarias, tipos de la web y pruebas del escritorio en cada push. Las de integración necesitan la base cargada y se corren en local; Android se compila a mano porque Gradle es pesado |
 
 ### Un problema interesante
 
@@ -76,7 +80,9 @@ cd p6_4_desktop && dotnet run --project src/P6Pokedex.Desktop && cd ..
 cd p6_5_android && ./gradlew assembleRelease
 ```
 
-**Pruebas de la base y la API:** `uv run python -m pytest` dentro de `p6_1_bd` o `p6_2_api`. Las de integración se saltan si la base no está disponible.
+**Pruebas de la base y la API:** `uv run python -m pytest` dentro de `p6_1_bd` o `p6_2_api`. Las de integración se saltan si la base no está disponible. El escritorio se prueba con `dotnet test P6Pokedex.slnx` en `p6_4_desktop`.
+
+**Integración continua:** [`.github/workflows/ci.yml`](.github/workflows/ci.yml) corre en cada push a `main` el lint y las pruebas que no necesitan la base (Python, web y escritorio).
 
 ## Estado
 
