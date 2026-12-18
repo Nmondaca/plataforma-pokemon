@@ -10,6 +10,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
 
+from app.cache import CacheControlMiddleware
 from app.catalog import Catalog
 from app.config import CORS_ORIGINS
 from app.db import pool
@@ -36,6 +37,7 @@ app = FastAPI(
     ),
     lifespan=lifespan,
 )
+app.add_middleware(CacheControlMiddleware)
 app.add_middleware(GZipMiddleware, minimum_size=1000)
 app.add_middleware(
     CORSMiddleware, allow_origins=CORS_ORIGINS, allow_methods=["GET"], allow_headers=["*"]

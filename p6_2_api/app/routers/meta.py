@@ -1,21 +1,31 @@
 """Salud del servicio y catálogos auxiliares."""
 
 import psycopg
-from fastapi import APIRouter
+from fastapi import APIRouter, Response
 
-from app.db import DB, uses_db
+from app.db import DB, pool, uses_db
 from app.schemas import VersionGroup
 
 router = APIRouter(tags=["meta"])
 
+HEALTH_TIMEOUT_S = 3  # el pool espera 30 s por defecto: demasiado para un healthcheck
 
-@router.get("/health")
-@uses_db
-def health(conn: psycopg.Connection = DB):
-    """Estado de la API y de la última carga de datos (P6.1)."""
-    last = conn.execute(
-        "SELECT pokeapi_ref, loaded_at FROM load_log ORDER BY id DESC LIMIT 1"
-    ).fetchone()
+
+@router.get("/health", responses={503: {"description": "La base de datos no responde"}})
+def health(response: Response):
+    """Estado de la API y de la última carga de datos (P6.1).
+
+    Si la base no responde devuelve 503 (no 500): así un healthcheck o un balanceador
+    distinguen "servicio no disponible" de un error de programación.
+    """
+    try:
+        with pool.connection(timeout=HEALTH_TIMEOUT_S) as conn:
+            last = conn.execute(
+                "SELECT pokeapi_ref, loaded_at FROM load_log ORDER BY id DESC LIMIT 1"
+            ).fetchone()
+    except psycopg.Error:  # incluye PoolTimeout y PoolClosed (subclases de OperationalError)
+        response.status_code = 503
+        return {"status": "unavailable", "data": None}
     return {"status": "ok", "data": last}
 
 

@@ -1,5 +1,7 @@
 """Fragmentos SQL y utilidades compartidas por los routers."""
 
+from collections.abc import Callable
+
 from fastapi import HTTPException
 
 from app.config import SPRITES_BASE_URL
@@ -41,6 +43,22 @@ def like_patterns(q: str | None) -> dict:
     q = q.strip()
     escaped = q.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
     return {"q": q, "prefix": f"{escaped}%", "contains": f"%{escaped}%"}
+
+
+def total_from_window(rows: list[dict], offset: int, count_query: Callable[[], int]) -> int:
+    """Total de un listado paginado a partir de `count(*) OVER () AS total`.
+
+    La ventana se evalúa antes de LIMIT/OFFSET, así que cualquier fila de la página trae el
+    total del filtro completo: una sola consulta en vez de dos (la búsqueda difusa por
+    trigramas, lo más caro, se ejecutaba dos veces). Si la página viene vacía no hay de dónde
+    leerlo: con offset 0 el total es 0; con offset > 0 (página más allá del final) se recurre
+    a la consulta de conteo, caso raro.
+    """
+    if rows:
+        return rows[0]["total"]
+    if offset == 0:
+        return 0
+    return count_query()
 
 
 def sprites(pokemon_id: int) -> dict:

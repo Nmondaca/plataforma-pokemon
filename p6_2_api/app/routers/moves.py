@@ -9,7 +9,14 @@ from app.catalog import Catalog
 from app.db import DB, uses_db
 from app.deps import Pagination, get_catalog, get_lang
 from app.schemas import MoveDetail, MoveListItem, Page
-from app.sqlutil import NAME_COLLATION, key_filter, like_patterns, localized_name, not_found
+from app.sqlutil import (
+    NAME_COLLATION,
+    key_filter,
+    like_patterns,
+    localized_name,
+    not_found,
+    total_from_window,
+)
 
 router = APIRouter(prefix="/moves", tags=["moves"])
 
@@ -71,9 +78,9 @@ def list_moves(
 
     params = {**like_patterns(q), "lang": lang, "type_id": type_id,
               "damage_class": damage_class, "limit": page.limit, "offset": page.offset}
-    total = conn.execute(f"SELECT count(*) AS n FROM ({_FILTERED}) f", params).fetchone()["n"]
     rows = conn.execute(
-        f"""SELECT f.*, COALESCE(mn.name, f.identifier) AS name, dc.identifier AS damage_class
+        f"""SELECT f.*, count(*) OVER () AS total,
+                   COALESCE(mn.name, f.identifier) AS name, dc.identifier AS damage_class
             FROM ({_FILTERED}) f
             JOIN move_damage_classes dc ON dc.id = f.damage_class_id
             {localized_name("move_names", "move_id", "f.id", "mn")}
@@ -82,6 +89,10 @@ def list_moves(
             LIMIT %(limit)s OFFSET %(offset)s""",
         params,
     ).fetchall()
+    total = total_from_window(
+        rows, page.offset,
+        lambda: conn.execute(f"SELECT count(*) AS n FROM ({_FILTERED}) f", params).fetchone()["n"],
+    )
     return {"items": [_move_item(r, catalog, lang) for r in rows], "total": total,
             "limit": page.limit, "offset": page.offset}
 

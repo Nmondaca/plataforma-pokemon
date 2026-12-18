@@ -16,6 +16,7 @@ from app.sqlutil import (
     localized_name,
     not_found,
     sprites,
+    total_from_window,
 )
 
 router = APIRouter(prefix="/pokemon", tags=["pokemon"])
@@ -77,10 +78,10 @@ def list_pokemon(
         "type_id": type_id, "generation": generation,
         "limit": page.limit, "offset": page.offset,
     }
-    total = conn.execute(f"SELECT count(*) AS n FROM ({_FILTERED}) f", params).fetchone()["n"]
     rows = conn.execute(
         f"""
         SELECT f.id, f.identifier, f.species_id, f.is_default,
+               count(*) OVER () AS total,
                COALESCE(sn.name, f.identifier) AS name,
                ARRAY(SELECT type_id FROM pokemon_types
                      WHERE pokemon_id = f.id ORDER BY slot) AS type_ids,
@@ -93,6 +94,10 @@ def list_pokemon(
         """,
         params,
     ).fetchall()
+    total = total_from_window(
+        rows, page.offset,
+        lambda: conn.execute(f"SELECT count(*) AS n FROM ({_FILTERED}) f", params).fetchone()["n"],
+    )
 
     items = [
         {
